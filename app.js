@@ -1,4 +1,4 @@
-const KEY='kpal-v1',VERSION='2.21';
+const KEY='kpal-v1',VERSION='2.22';
 const SECTORES=['Punta Mira','Sindempart','San Juan','Tierras Blancas','El Bosque','La Cantera','Tongoy','Guanaqueros'];
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL'), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8), today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}, fmt=d=>d?d.split('-').reverse().join('/'):'Sin fecha',kg=n=>Number(n||0).toLocaleString('es-CL',{maximumFractionDigits:2})+' kg',pct=n=>((Number(n)||0)*100).toLocaleString('es-CL',{maximumFractionDigits:1})+'%',r3=n=>Math.round((Number(n)||0)*1000)/1000;
 function normalizeSettings(s){s=s&&typeof s==='object'?s:{};let d=Number(s.inactiveDays);return {...s,inactiveDays:Number.isFinite(d)&&d>0?d:14,routeOrder:Array.isArray(s.routeOrder)?s.routeOrder.filter(x=>typeof x==='string'&&x):[]}}
