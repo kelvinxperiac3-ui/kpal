@@ -372,6 +372,16 @@ prueba('21. Graficos: barras con negativos, ultimas 8 semanas y recuperacion de 
   assert.ok(e.llamar('histTandaHtml').includes('g-linea'), 'falta el grafico de recuperacion');
 });
 
+prueba('22. Respaldo: el boton ofrece Guardar en el celular o Enviar, y guardar marca la copia', () => {
+  const e = crearEntorno();
+  e.llamar('menuRespaldo');
+  const html = e.modalHtml();
+  assert.ok(html.includes('guardarRespaldo()'), 'falta Guardar en el celular');
+  assert.ok(html.includes('enviarRespaldo()'), 'falta Enviar');
+  e.llamar('guardarRespaldo');
+  assert.equal(e.eval('db.settings.ultimoRespaldo'), e.eval('today()'), 'guardar no marco la copia');
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
