@@ -355,6 +355,23 @@ prueba('20. Tanda abierta: primero se recupera la compra; tanda cerrada: gananci
   assert.equal(Math.round(r.val), 2000);
 });
 
+prueba('21. Graficos: barras con negativos, ultimas 8 semanas y recuperacion de la tanda', () => {
+  const e = crearEntorno();
+  const svg = e.llamar('grafBarras', [{ et: 'A', v: [100, -50] }], [{ nombre: 'Ventas', cls: 'ventas' }, { nombre: 'Ganancia', cls: 'ganancia' }]);
+  assert.ok(svg.includes('<svg') && svg.includes('g-neg'), 'la barra negativa debe ir en rojo');
+  e.crearCliente({ id: 'c1' });
+  const hoy = e.eval('today()');
+  e.crearCompra({ id: 'p1', date: hoy, kg: 10, price: 1000, extra: 0 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: hoy, kg: 4, price: 3000 });
+  const s8 = e.llamar('ultimasSemanas');
+  assert.equal(s8.length, 8);
+  assert.equal(s8[7].ventas, 12000, 'la semana actual va al final');
+  assert.equal(s8.slice(0, 7).reduce((a, w) => a + w.ventas, 0), 0);
+  assert.ok(e.llamar('gananciasPage').includes('Últimas 8 semanas'), 'falta el grafico en Ganancias');
+  e.llamar('verVentasTanda', 'p1');
+  assert.ok(e.llamar('histTandaHtml').includes('g-linea'), 'falta el grafico de recuperacion');
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
