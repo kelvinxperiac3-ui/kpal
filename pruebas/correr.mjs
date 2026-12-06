@@ -327,6 +327,34 @@ prueba('19. Tandas: dias, % de merma, precio medio, aviso de tanda vieja y Ver v
   assert.equal(e.eval('histTanda'), 1, 'p1 es la segunda tanda mas reciente');
 });
 
+prueba('20. Tanda abierta: primero se recupera la compra; tanda cerrada: ganancia final', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  // Compra 10 kg a 2000 + 2000 de gastos = 22000
+  e.crearCompra({ id: 'p1', date: '2026-01-01', kg: 10, price: 2000, extra: 2000 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-01-02', kg: 4, price: 3000 });
+  let b = e.llamar('ledger').batches[0];
+  let r = e.llamar('resultadoTanda', b);
+  assert.equal(r.txt, 'Falta recuperar');
+  assert.equal(r.val, 22000 - 12000);
+  const html = e.llamar('tandaCard', b);
+  assert.ok(html.includes('Falta recuperar'), 'la tarjeta debe decir Falta recuperar');
+  assert.ok(html.includes("verVentasTanda('p1')") && html.includes('Ver tanda'), 'falta Ver tanda');
+  // Vende 4 kg mas: 24000 > 22000 -> ganancia 2000 aunque queden kilos
+  e.crearVenta({ id: 'o2', clientId: 'c1', date: '2026-01-03', kg: 4, price: 3000 });
+  b = e.llamar('ledger').batches[0];
+  r = e.llamar('resultadoTanda', b);
+  assert.equal(r.txt, 'Ganancia hasta ahora');
+  assert.equal(r.val, 2000);
+  // Merma de los 2 kg que quedan -> tanda cerrada con ganancia 2000
+  e.crearMerma({ id: 'l1', date: '2026-01-04', kg: 2 });
+  b = e.llamar('ledger').batches[0];
+  r = e.llamar('resultadoTanda', b);
+  assert.equal(b.left, 0);
+  assert.equal(r.txt, 'Ganaste');
+  assert.equal(Math.round(r.val), 2000);
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
