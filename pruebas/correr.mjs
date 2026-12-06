@@ -302,6 +302,31 @@ prueba('18. Ruta del dia: la tarjeta del pedido tiene Editar y Quitar', () => {
   assert.ok(html.includes("cancelOrder('r1')"), 'falta Quitar');
 });
 
+prueba('19. Tandas: dias, % de merma, precio medio, aviso de tanda vieja y Ver ventas', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-01-01', kg: 10, price: 2000, extra: 0 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-01-03', kg: 8, price: 3000 });
+  e.crearMerma({ id: 'l1', date: '2026-01-05', kg: 2 });
+  e.crearCompra({ id: 'p2', date: '2026-01-10', kg: 10, price: 2000, extra: 0 });
+  const lg = e.llamar('ledger');
+  const b1 = lg.batches.find(b => b.id === 'p1');
+  const b2 = lg.batches.find(b => b.id === 'p2');
+  assert.equal(b1.lastDate, '2026-01-05');
+  const h1 = e.llamar('tandaCard', b1);
+  assert.ok(h1.includes('Duró 4 días'), 'falta la duracion de la tanda terminada');
+  assert.ok(h1.includes('20,0 % de merma'), 'falta el % de merma');
+  assert.ok(h1.includes('Precio medio de venta'), 'falta el precio medio');
+  assert.ok(h1.includes("verVentasTanda('p1')"), 'falta Ver ventas');
+  assert.ok(!h1.includes('véndelas primero'), 'una tanda terminada no debe avisar');
+  const h2 = e.llamar('tandaCard', b2);
+  assert.ok(h2.includes('véndelas primero'), 'falta el aviso de tanda vieja');
+  assert.ok(!h2.includes('verVentasTanda'), 'sin ventas no debe haber Ver ventas');
+  e.llamar('verVentasTanda', 'p1');
+  assert.equal(e.eval('histVista'), 'tanda');
+  assert.equal(e.eval('histTanda'), 1, 'p1 es la segunda tanda mas reciente');
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
