@@ -293,6 +293,15 @@ prueba('17. H-10 (sw.js): ante fetch 500 devuelve la copia guardada en cache', a
   assert.equal(res.cached, true);
 });
 
+prueba('18. Ruta del dia: la tarjeta del pedido tiene Editar y Quitar', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  const o = e.crearPedido({ id: 'r1', clientId: 'c1', kg: 2, price: 3000, paid: 0 });
+  const html = e.llamar('rutaCard', o, 1);
+  assert.ok(html.includes("editOrder('r1')"), 'falta Editar');
+  assert.ok(html.includes("cancelOrder('r1')"), 'falta Quitar');
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
