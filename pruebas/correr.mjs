@@ -1,0 +1,315 @@
+import assert from 'node:assert/strict';
+import { crearEntorno, simularFetchSw } from './entorno.mjs';
+
+const pruebas = [];
+
+function prueba(nombre, fn) {
+  pruebas.push({ nombre, fn });
+}
+
+// --- A) Reglas de la ficha ---
+
+prueba('1. total() redondea a pesos enteros y respeta totalOverride', () => {
+  const e = crearEntorno();
+  assert.equal(e.llamar('total', { kg: 3.33, price: 3000 }), 9990);
+  assert.equal(e.llamar('total', { kg: 2.5, price: 3 }), 8);
+  assert.equal(e.llamar('total', { kg: '3.33', price: '3000', totalOverride: 10000 }), 10000);
+});
+
+prueba('2. balance() = total - pagado, nunca negativo', () => {
+  const e = crearEntorno();
+  assert.equal(e.llamar('balance', { kg: 4, price: 2500, paid: 4000 }), 6000);
+  assert.equal(e.llamar('balance', { kg: 4, price: 2500, paid: 10000 }), 0);
+  assert.equal(e.llamar('balance', { kg: 4, price: 2500, paid: 15000 }), 0);
+});
+
+prueba('3. owed(cliente) suma solo ventas Entregado; Pendiente no cuenta', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', name: 'Cliente Prueba 1' });
+  e.crearCliente({ id: 'c2', name: 'Cliente Prueba 2' });
+  e.crearPedido({ id: 'p1', clientId: 'c1', kg: 5, price: 3000, paid: 0 });
+  e.crearVenta({ id: 'v1', clientId: 'c1', kg: 4, price: 3000, paid: 2000 });
+  e.crearVenta({ id: 'v2', clientId: 'c1', kg: 2, price: 3000, paid: 6000 });
+  e.crearPedido({ id: 'p2', clientId: 'c2', kg: 3, price: 3000, paid: 0 });
+  e.crearVenta({ id: 'v3', clientId: 'c2', kg: 1, price: 3000, paid: 500 });
+
+  assert.equal(e.llamar('owed', 'c1'), 10000);
+  assert.equal(e.llamar('owed', 'c2'), 2500);
+  assert.equal(e.llamar('owed'), 12500);
+});
+
+prueba('4. FIFO: tanda mas antigua primero, misma fecha compra antes, mermas FIFO', () => {
+  // 4a: dos tandas en fechas distintas y mermas FIFO
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 10, price: 2000, extra: 0 });
+  e.crearCompra({ id: 'p2', date: '2026-12-03', kg: 10, price: 2500, extra: 0 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-04', kg: 12, price: 3500 });
+  e.crearMerma({ id: 'l1', date: '2026-12-05', kg: 3 });
+
+  const lg = e.llamar('ledger');
+  const b1 = lg.batches.find(b => b.id === 'p1');
+  const b2 = lg.batches.find(b => b.id === 'p2');
+  assert.equal(b1.left, 0);
+  assert.equal(b1.soldKg, 10);
+  assert.equal(b2.soldKg, 2);
+  assert.equal(b2.lossKg, 3);
+  assert.equal(b2.left, 5);
+  assert.equal(lg.orderCost['o1'], 10 * 2000 + 2 * 2500);
+  assert.equal(lg.lossCost['l1'], 3 * 2500);
+
+  // 4b: misma fecha (venta y merma antes en los arreglos que la compra)
+  const e2 = crearEntorno();
+  e2.crearCliente({ id: 'c1' });
+  e2.crearVenta({ id: 'o2', clientId: 'c1', date: '2026-12-01', kg: 4, price: 3000 });
+  e2.crearMerma({ id: 'l2', date: '2026-12-01', kg: 1 });
+  e2.crearCompra({ id: 'p3', date: '2026-12-01', kg: 10, price: 2000, extra: 0 });
+
+  const lg2 = e2.llamar('ledger');
+  assert.equal(lg2.unassignedKg, 0);
+  assert.equal(lg2.batches[0].soldKg, 4);
+  assert.equal(lg2.batches[0].lossKg, 1);
+  assert.equal(lg2.batches[0].left, 5);
+});
+
+prueba('5. Costo por kilo de tanda = (kg * precio + gastos) / kg', () => {
+  const e = crearEntorno();
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 100, price: 2000, extra: 25000 });
+  const lg = e.llamar('ledger');
+  assert.equal(lg.batches[0].cost, 225000);
+  assert.equal(lg.batches[0].costKg, 2250);
+});
+
+prueba('6. Ganancia de reporte() = ventas - costo vendido - costo mermas', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 20, price: 2000, extra: 10000 }); // 2500/kg
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-02', kg: 10, price: 4000 }); // 40000, costo 25000
+  e.crearMerma({ id: 'l1', date: '2026-12-03', kg: 2 }); // costo 5000
+
+  const rep = e.llamar('reporte', '2026-12-01', '2026-12-31');
+  assert.equal(rep.ventas, 40000);
+  assert.equal(rep.costo, 25000);
+  assert.equal(rep.costoMerma, 5000);
+  assert.equal(rep.ganancia, 10000);
+});
+
+prueba('7. Stock con 3 decimales como maximo (r3)', () => {
+  const e = crearEntorno();
+  assert.equal(e.llamar('r3', 1.23456), 1.235);
+  assert.equal(e.llamar('r3', 0.1 + 0.2), 0.3);
+
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 10, price: 2000 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-02', kg: 3.333, price: 3000 });
+  e.crearVenta({ id: 'o2', clientId: 'c1', date: '2026-12-03', kg: 1.111, price: 3000 });
+  assert.equal(e.llamar('stock'), 5.556);
+});
+
+prueba('8. Vender mas kilos de los que hay no pierde la venta y deja stock negativo', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 5, price: 2000 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-02', kg: 8, price: 3000 });
+
+  const lg = e.llamar('ledger');
+  assert.equal(e.datos().orders.length, 1);
+  assert.equal(e.llamar('total', e.datos().orders[0]), 24000);
+  assert.equal(lg.batches[0].left, 0);
+  assert.equal(lg.unassignedKg, 3);
+  assert.equal(e.llamar('stock'), -3);
+});
+
+prueba('9. Un abono (payment / allocate) paga primero la entrega mas antigua', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  const o1 = e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-11-10', kg: 4, price: 2500, paid: 0 });
+  const o2 = e.crearVenta({ id: 'o2', clientId: 'c1', date: '2026-11-20', kg: 4, price: 2500, paid: 0 });
+
+  e.llamar('payment', 'c1');
+  e.enviarFormulario('#form', { amount: '12000', date: '2026-12-01' });
+
+  assert.equal(o1.paid, 10000);
+  assert.equal(e.llamar('balance', o1), 0);
+  assert.equal(o2.paid, 2000);
+  assert.equal(e.llamar('balance', o2), 8000);
+  assert.equal(e.llamar('owed', 'c1'), 8000);
+  const pagos = e.datos().payments;
+  assert.equal(pagos.length, 2);
+  assert.equal(pagos[0].orderId, 'o1');
+  assert.equal(pagos[0].amount, 10000);
+  assert.equal(pagos[0].date, '2026-12-01');
+  assert.equal(pagos[1].orderId, 'o2');
+  assert.equal(pagos[1].amount, 2000);
+  assert.equal(pagos[1].date, '2026-12-01');
+});
+
+prueba('10. normalize() de datos vacios o viejos no rompe y devuelve colecciones como arrays', () => {
+  const e = crearEntorno();
+  const cols = ['clients', 'orders', 'purchases', 'losses', 'payments', 'batches'];
+  for (const entrada of [undefined, null, {}, { clients: 'corrupto', settings: null, stockBase: 12 }]) {
+    const res = e.llamar('normalize', entrada);
+    for (const k of cols) {
+      assert.equal(Array.isArray(res[k]), true, `Se esperaba array en ${k}`);
+    }
+    assert.equal(typeof res.settings, 'object');
+    assert.ok(res.settings.inactiveDays > 0);
+    assert.equal(Array.isArray(res.settings.routeOrder), true);
+  }
+});
+
+// --- B) Fallos de la auditoria ---
+
+prueba('11. H-03: abrir history("c1") y luego editSale("o1") no lanza error', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearVenta({ id: 'o1', clientId: 'c1', kg: 2, price: 3000, date: '2026-12-05' });
+
+  e.llamar('history', 'c1');
+  assert.equal(e.modalAbierto(), true);
+  e.llamar('editSale', 'o1');
+  assert.equal(e.modalAbierto(), true);
+  assert.ok(e.modalHtml().includes('Editar venta'));
+});
+
+prueba('12. H-04: venta con total 1000 y paid 999.6 -> balance 0 y owed 0', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  const o = e.crearVenta({ id: 'o1', clientId: 'c1', kg: 1, price: 1000, paid: 999.6 });
+
+  assert.equal(e.llamar('balance', o), 0);
+  assert.equal(e.llamar('owed', 'c1'), 0);
+});
+
+prueba('13. H-05: editar paid en editSale con un unico abono mantiene la fecha real del pago', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  const o = e.crearVenta({
+    id: 'o1',
+    clientId: 'c1',
+    kg: 4,
+    price: 2500,
+    date: '2026-11-20',
+    deliveredDate: '2026-11-20',
+    paid: 5000,
+  });
+  e.crearPago({ id: 'pay1', clientId: 'c1', orderId: 'o1', amount: 5000, date: '2026-12-02' });
+
+  e.llamar('editSale', 'o1');
+  e.enviarFormulario('#form', { paid: '6000' });
+
+  assert.equal(o.paid, 6000);
+  assert.equal(e.datos().payments.length, 1);
+  assert.equal(e.datos().payments[0].amount, 6000);
+  assert.equal(e.datos().payments[0].date, '2026-12-02');
+  assert.equal(e.llamar('reporte', '2026-12-01', '2026-12-31').cobrado, 6000);
+});
+
+prueba('14. H-06: editOrder cambiando solo la nota conserva totalOverride', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  const o = e.crearPedido({
+    id: 'o1',
+    clientId: 'c1',
+    kg: '3.33',
+    price: '3000',
+    totalOverride: 10000,
+    date: '2026-12-05',
+    notes: '',
+  });
+  assert.equal(e.llamar('total', o), 10000);
+
+  e.llamar('editOrder', 'o1');
+  e.enviarFormulario('#form', { notes: 'Entregar en porton' });
+
+  assert.equal(o.notes, 'Entregar en porton');
+  assert.equal(e.llamar('total', o), 10000);
+});
+
+prueba('15. H-02: ventas sin tanda se descuentan de compra siguiente y setStock(0) no regala costo $0', () => {
+  // Caso A: venta antes que la compra
+  const e1 = crearEntorno();
+  e1.crearCliente({ id: 'c1' });
+  e1.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-01', kg: 10, price: 3000 });
+  e1.crearCompra({ id: 'p1', date: '2026-12-02', kg: 20, price: 2000, extra: 0 });
+
+  const lg1 = e1.llamar('ledger');
+  assert.equal(e1.llamar('stock'), 10);
+  assert.equal(lg1.batches[0].left, 10);
+  assert.equal(lg1.orderCost['o1'], 20000);
+
+  // Caso B: stock -10 -> conteo a 0 con setStock -> compra 20 kg a 2000 -> venta 5 kg a 3000
+  const e2 = crearEntorno();
+  e2.crearCliente({ id: 'c1' });
+  e2.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-01', kg: 10, price: 3000 });
+  assert.equal(e2.llamar('stock'), -10);
+
+  e2.llamar('setStock');
+  e2.enviarFormulario('#form', { kg: '0' });
+
+  const hoy = e2.eval('today()');
+  e2.crearCompra({
+    id: 'p2',
+    date: hoy,
+    kg: 20,
+    price: 2000,
+    extra: 0,
+    createdAt: new Date(Date.now() + 1000).toISOString(),
+  });
+  e2.crearVenta({
+    id: 'o2',
+    clientId: 'c1',
+    date: hoy,
+    deliveredDate: hoy,
+    kg: 5,
+    price: 3000,
+    deliveredAt: new Date(Date.now() + 2000).toISOString(),
+  });
+
+  const lg2 = e2.llamar('ledger');
+  assert.equal(lg2.orderCost['o2'], 10000);
+});
+
+prueba('16. H-07: gananciasPage() con merma y sin ventas muestra la perdida', () => {
+  const e = crearEntorno();
+  const hoy = e.eval('today()');
+  const inicioMes = hoy.slice(0, 7) + '-01';
+  e.crearCompra({ id: 'p1', date: inicioMes, kg: 10, price: 2000, extra: 0 });
+  e.crearMerma({ id: 'l1', date: hoy, kg: 5, cause: 'Pudricion' });
+
+  e.eval("periodo = 'Este mes'");
+  const html = e.llamar('gananciasPage');
+  assert.equal(html.includes('Sin entregas en este periodo'), false);
+  assert.equal(html.includes('10.000'), true);
+});
+
+prueba('17. H-10 (sw.js): ante fetch 500 devuelve la copia guardada en cache', async () => {
+  const res = await simularFetchSw({
+    fetchImpl: async () => ({ ok: false, status: 500, type: 'basic', clone() { return this; } }),
+    cacheMatchImpl: async () => ({ ok: true, status: 200, cached: true, body: 'cached-ok' }),
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.cached, true);
+});
+
+// --- Ejecucion ---
+
+let pasaron = 0;
+let fallaron = 0;
+
+for (const { nombre, fn } of pruebas) {
+  try {
+    await fn();
+    pasaron++;
+    console.log(`OK    ${nombre}`);
+  } catch (err) {
+    fallaron++;
+    const detalle = err && err.message ? err.message.replace(/\s+/g, ' ').trim() : String(err);
+    console.log(`FALLO ${nombre}`);
+    console.log(`      ${detalle}`);
+  }
+}
+
+console.log(`\nResumen: ${pasaron} OK, ${fallaron} FALLO (total ${pruebas.length})`);
+if (fallaron > 0) process.exitCode = 1;
