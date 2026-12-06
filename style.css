@@ -82,10 +82,6 @@ dialog::backdrop{background:rgba(14,34,20,.7)}
 .close{min-height:0}
 .actions+.stats,.actions+.card,.actions+.list{margin-top:14px}
 .hist-nav+.stats,.card+.stats{margin-top:12px}
-/* 2.28 clientes frecuentes */
-.frecuentes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 4px}
-.frecuentes .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--k-borde,#d6dccf);background:var(--k-lima-suave,#eef5ea);color:#295A35;font-size:13px;font-weight:600;min-height:0;width:auto}
-.frecuentes .chip.activo{background:#295A35;color:#fff;border-color:#295A35}
 /* 2.31: barra de cada tanda (verde vendido, rojo perdido, fondo lo que queda) */
 .tanda-barra{display:flex;height:8px;background:#E6EBE0;border-radius:5px;margin:10px 0 4px;overflow:hidden}.tanda-barra .v{background:#7EC318}.tanda-barra .m{background:#D9534F}.item p.neg{color:var(--k-rojo,#b3402f);font-weight:600}.hist-nav+.card,.tanda-resumen{margin:12px 0}.tanda-resumen .line:last-of-type{font-size:16px}.line b.neg{color:var(--k-rojo,#b3402f)}.line b.pos{color:var(--k-verde,#2f7a45)}
 /* 2.33: gráficos */
