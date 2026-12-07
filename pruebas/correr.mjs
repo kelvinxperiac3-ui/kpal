@@ -382,6 +382,33 @@ prueba('22. Respaldo: el boton ofrece Guardar en el celular o Enviar, y guardar 
   assert.equal(e.eval('db.settings.ultimoRespaldo'), e.eval('today()'), 'guardar no marco la copia');
 });
 
+prueba('23. Venta de otra tanda: sale de la elegida y si no alcanza sigue la mas antigua', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 10, price: 2000, extra: 0 });
+  e.crearCompra({ id: 'p2', date: '2026-12-03', kg: 10, price: 2500, extra: 0 });
+  e.crearVenta({ id: 'o1', clientId: 'c1', date: '2026-12-04', kg: 4, price: 3500, batchId: 'p2' });
+  e.crearVenta({ id: 'o2', clientId: 'c1', date: '2026-12-04', kg: 3, price: 3500 });
+  e.crearVenta({ id: 'o3', clientId: 'c1', date: '2026-12-05', kg: 8, price: 3500, batchId: 'p2' });
+  const lg = e.llamar('ledger');
+  const b1 = lg.batches.find(b => b.id === 'p1');
+  const b2 = lg.batches.find(b => b.id === 'p2');
+  assert.equal(lg.orderCost['o1'], 4 * 2500, 'o1 debe salir de la tanda 2');
+  assert.equal(lg.orderCost['o2'], 3 * 2000, 'o2 sin tanda sale de la mas antigua');
+  assert.equal(lg.orderCost['o3'], 6 * 2500 + 2 * 2000, 'o3: 6 de la tanda 2 y 2 de la tanda 1');
+  assert.equal(b1.left, 5);
+  assert.equal(b2.left, 0);
+  assert.equal(lg.stock, 5);
+  assert.equal(e.llamar('campoTanda', ''), '', 'con una sola tanda abierta no hay nada que elegir');
+  const html = e.llamar('campoTanda', '', true);
+  assert.ok(html.includes('value="p1"'), 'falta la tanda abierta');
+  assert.ok(!html.includes('value="p2"'), 'una tanda sin kilos no se ofrece');
+  assert.ok(e.llamar('campoTanda', 'p2').includes('value="p2" selected'), 'al editar se ve la tanda elegida');
+  e.crearCompra({ id: 'p3', date: '2026-12-06', kg: 10, price: 2600, extra: 0 });
+  const h2 = e.llamar('campoTanda', '');
+  assert.ok(h2.includes('value="p1"') && h2.includes('value="p3"'), 'con dos tandas abiertas se puede elegir');
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
