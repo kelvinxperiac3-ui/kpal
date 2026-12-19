@@ -422,7 +422,7 @@ prueba('24. Tomate: comprar y perder gamelas no cambia el stock ni las ganancias
   e.enviarFormulario('#form', { date: '2026-12-11', calibre: '1', kg: '2', cause: 'Otra' });
   assert.equal(e.llamar('stock'), 10);
   assert.equal(e.llamar('stockTomate', '1'), 10);
-  const rep = e.llamar('reporte', '2026-12-01', '2026-12-31');
+  const rep = e.llamar('reporte', '2026-12-01', '2026-12-31', 'palta');
   assert.equal(rep.mermaKg, 0);
   assert.equal(rep.costoMerma, 0);
   const lg = e.llamar('ledger', 't1');
@@ -527,6 +527,30 @@ prueba('30. Pedido de tomate: se guarda y al entregar sale de su calibre; mensaj
   assert.equal(e.llamar('kgSugerido', c.id), 0);
   e.llamar('go', 'historial');
   assert.ok(e.contenidoHtml().includes('3 gamelas de tomate segunda'));
+});
+
+prueba('31. Ganancias: paltas, tomates y total cuadran (ventas, mermas y cobros)', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.crearCompra({ date: '2026-12-01', kg: 10, price: 2000 });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '10', price: '8000' });
+  e.llamar('mermaTomate');
+  e.enviarFormulario('#form', { date: '2026-12-11', calibre: '1', kg: '1', cause: 'Otra' });
+  e.crearVenta({ id: 'op', clientId: c.id, kg: 2, price: 3000, date: '2026-12-12', paid: 0 });
+  e.crearVenta({ id: 'ot', clientId: c.id, prod: 'tomate', calibre: '1', kg: 2, price: 12000, date: '2026-12-12', paid: 0 });
+  e.crearPago({ orderId: 'ot', amount: 5000, date: '2026-12-12' });
+  const rep = (p) => e.llamar('reporte', '2026-12-01', '2026-12-31', p);
+  assert.equal(rep('palta').ganancia, 2000);
+  assert.equal(rep('tomate').ganancia, 24000 - 16000 - 8000);
+  assert.equal(rep('todo').ganancia, rep('palta').ganancia + rep('tomate').ganancia);
+  assert.equal(rep('palta').cobrado, 0);
+  assert.equal(rep('tomate').cobrado, 5000);
+  assert.equal(rep('tomate').mermaGam, 1);
+  e.llamar('setFiltro', 'tomate');
+  e.llamar('go', 'ganancias');
+  assert.ok(e.contenidoHtml().includes('Gamelas vendidas'));
+  e.llamar('go', 'historial');
 });
 
 // --- Ejecucion ---
