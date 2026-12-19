@@ -409,6 +409,74 @@ prueba('23. Venta de otra tanda: sale de la elegida y si no alcanza sigue la mas
   assert.ok(h2.includes('value="p1"') && h2.includes('value="p3"'), 'con dos tandas abiertas se puede elegir');
 });
 
+// --- v2.39: tomates ---
+
+const compraT = (e, datos) => e.enviarFormulario('#form', { date: '2026-12-10', name: 'Proveedor Prueba', calibre: '1', extra: '0', ...datos });
+
+prueba('24. Tomate: comprar y perder gamelas no cambia el stock ni las ganancias de paltas', () => {
+  const e = crearEntorno();
+  e.crearCompra({ id: 'p1', date: '2026-12-01', kg: 10, price: 2000, extra: 0 });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '12', price: '8000', extra: '6000' });
+  e.llamar('mermaTomate');
+  e.enviarFormulario('#form', { date: '2026-12-11', calibre: '1', kg: '2', cause: 'Otra' });
+  assert.equal(e.llamar('stock'), 10);
+  assert.equal(e.llamar('stockTomate', '1'), 10);
+  const rep = e.llamar('reporte', '2026-12-01', '2026-12-31');
+  assert.equal(rep.mermaKg, 0);
+  assert.equal(rep.costoMerma, 0);
+  const lg = e.llamar('ledger', 't1');
+  assert.equal(lg.batches[0].costKg, 8500);
+  assert.equal(lg.batches[0].lossCost, 17000);
+});
+
+prueba('25. Tomate: cada calibre tiene su stock y su costo; sale primero la tanda mas antigua', () => {
+  const e = crearEntorno();
+  e.llamar('compraTomate');
+  compraT(e, { kg: '5', price: '9000' });
+  e.llamar('compraTomate');
+  compraT(e, { date: '2026-12-11', kg: '5', price: '10000' });
+  e.llamar('compraTomate');
+  compraT(e, { calibre: '3', kg: '4', price: '4000' });
+  e.llamar('mermaTomate');
+  e.enviarFormulario('#form', { date: '2026-12-12', calibre: '1', kg: '7', cause: 'Otra' });
+  assert.equal(e.llamar('stockTomate', '1'), 3);
+  assert.equal(e.llamar('stockTomate', '2'), 0);
+  assert.equal(e.llamar('stockTomate', '3'), 4);
+  const merma = e.datos().losses[0];
+  assert.equal(e.llamar('ledger', 't1').lossCost[merma.id], 5 * 9000 + 2 * 10000);
+});
+
+prueba('26. Tomate: editar y eliminar una compra; cerrar la tanda anota la merma del calibre', () => {
+  const e = crearEntorno();
+  e.llamar('compraTomate');
+  compraT(e, { calibre: '2', kg: '6', price: '7000' });
+  const id = e.datos().purchases[0].id;
+  e.llamar('editPurchase', id);
+  compraT(e, { calibre: '2', kg: '8', price: '7000' });
+  assert.equal(e.datos().purchases.length, 1);
+  assert.equal(e.datos().purchases[0].prod, 'tomate');
+  assert.equal(e.llamar('stockTomate', '2'), 8);
+  e.llamar('cerrarTomate', id, '2');
+  assert.equal(e.llamar('stockTomate', '2'), 0);
+  assert.equal(e.datos().losses[0].calibre, '2');
+  e.llamar('deleteMove', 'Compra', id);
+  assert.equal(e.datos().purchases.length, 0);
+});
+
+prueba('27. Tomate: las pantallas muestran gamelas y no se mezclan con paltas', () => {
+  const e = crearEntorno();
+  e.llamar('compraTomate');
+  compraT(e, { kg: '12', price: '8000' });
+  e.llamar('go', 'inicio');
+  assert.ok(e.eval("document.querySelector('#content').innerHTML").includes('Tomate primera'));
+  e.llamar('go', 'tandas');
+  assert.ok(!e.eval("document.querySelector('#content').innerHTML").includes('Proveedor Prueba'), 'la vista de paltas no lista tomates');
+  e.llamar('setProducto', 'tomate');
+  const html = e.eval("document.querySelector('#content').innerHTML");
+  assert.ok(html.includes('Proveedor Prueba') && html.includes('12 gamelas'));
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
