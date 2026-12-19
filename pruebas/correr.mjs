@@ -477,6 +477,58 @@ prueba('27. Tomate: las pantallas muestran gamelas y no se mezclan con paltas', 
   assert.ok(html.includes('Proveedor Prueba') && html.includes('12 gamelas'));
 });
 
+prueba('28. Venta de tomate: descuenta gamelas, suma a la deuda del cliente y usa su costo', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1', defaultPrice: 3000 });
+  e.crearCompra({ kg: 10, price: 2000 });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '12', price: '8000' });
+  e.llamar('go', 'venta');
+  e.enviarFormulario('#venta-form', { clientId: c.id, que: 't1', kg: '2', price: '12000', total: '24000', amount: '4000' });
+  const o = e.datos().orders[0];
+  assert.equal(o.prod, 'tomate');
+  assert.equal(o.calibre, '1');
+  assert.equal(e.llamar('stockTomate', '1'), 10);
+  assert.equal(e.llamar('stock'), 10, 'las paltas no cambian');
+  assert.equal(e.eval("owed('c1')"), 20000);
+  const r = e.llamar('reporte', '2000-01-01', '2999-12-31');
+  assert.equal(r.ventas, 24000);
+  assert.equal(r.costo, 16000);
+  assert.equal(r.ganancia, 8000);
+  assert.equal(r.kgV, 0);
+  assert.ok(e.modalHtml().includes('gamelas de tomate'));
+});
+
+prueba('29. Venta de tomate: no acepta medias gamelas', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.llamar('go', 'venta');
+  e.enviarFormulario('#venta-form', { clientId: c.id, que: 't2', kg: '1.5', price: '6000', total: '9000', amount: '0' });
+  assert.equal(e.datos().orders.length, 0);
+});
+
+prueba('30. Pedido de tomate: se guarda y al entregar sale de su calibre; mensajes de palta no lo usan', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '5', price: '6000', calibre: '2' });
+  e.llamar('newOrder', c.id);
+  e.enviarFormulario('#form', { clientId: c.id, que: 't2', kg: '3', price: '9000' });
+  const o = e.datos().orders[0];
+  assert.equal(o.status, 'Pendiente');
+  assert.equal(o.calibre, '2');
+  assert.equal(o.que, undefined);
+  assert.equal(e.llamar('stockTomate', '2'), 5);
+  e.llamar('deliver', o.id);
+  e.enviarFormulario('#form', { amount: '0' });
+  assert.equal(e.llamar('stockTomate', '2'), 2);
+  assert.equal(e.eval("owed('c1')"), 27000);
+  assert.equal(e.llamar('waUltima', c.id), null);
+  assert.equal(e.llamar('kgSugerido', c.id), 0);
+  e.llamar('go', 'historial');
+  assert.ok(e.contenidoHtml().includes('3 gamelas de tomate segunda'));
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
