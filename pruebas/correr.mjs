@@ -160,12 +160,12 @@ prueba('10. normalize() de datos vacios o viejos no rompe y devuelve colecciones
 
 // --- B) Fallos de la auditoria ---
 
-prueba('11. H-03: abrir history("c1") y luego editSale("o1") no lanza error', () => {
+prueba('11. H-03: abrir movimientosCliente("c1") y luego editSale("o1") no lanza error', () => {
   const e = crearEntorno();
   e.crearCliente({ id: 'c1' });
   e.crearVenta({ id: 'o1', clientId: 'c1', kg: 2, price: 3000, date: '2026-12-05' });
 
-  e.llamar('history', 'c1');
+  e.llamar('movimientosCliente', 'c1');
   assert.equal(e.modalAbierto(), true);
   e.llamar('editSale', 'o1');
   assert.equal(e.modalAbierto(), true);
@@ -551,6 +551,46 @@ prueba('31. Ganancias: paltas, tomates y total cuadran (ventas, mermas y cobros)
   e.llamar('go', 'ganancias');
   assert.ok(e.contenidoHtml().includes('Gamelas vendidas'));
   e.llamar('go', 'historial');
+});
+
+// --- v2.42: WhatsApp con números de otros países ---
+
+prueba('32. telefonoWA acepta Chile y números de otros países con su código', () => {
+  const e = crearEntorno();
+  const wa = p => e.llamar('telefonoWA', { phone: p });
+  assert.equal(wa('+56 9 1234 5678'), '56912345678');
+  assert.equal(wa('912345678'), '56912345678');
+  assert.equal(wa('+51 987 654 321'), '51987654321');
+  assert.equal(wa('0051987654321'), '51987654321');
+  assert.equal(wa('51987654321'), '51987654321');
+  assert.equal(wa('+56 2 2123 4567'), '');
+  assert.equal(wa('1234'), '');
+  assert.equal(wa(''), '');
+});
+
+prueba('33. Tandas de tomate: misma tarjeta, Ver tanda, historial y conteo que las de paltas', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '10', price: '8000', extra: '5000' });
+  e.crearVenta({ id: 'ot', clientId: c.id, prod: 'tomate', calibre: '1', kg: 4, price: 12000, date: '2026-12-12', paid: 0 });
+  const b = e.llamar('tandasDe', 'tomate')[0];
+  const h = e.llamar('tandaCard', b);
+  assert.ok(h.includes('tanda-barra') && h.includes('Ver tanda') && h.includes('Precio medio de venta') && h.includes('gamelas'), 'falta algo en la tarjeta');
+  assert.ok(!h.includes('/kg') || h.includes('por gamela'), 'unidad equivocada');
+  e.llamar('verVentasTanda', b.id);
+  const hist = e.llamar('histTandaHtml');
+  assert.ok(hist.includes('Gamelas vendidas') && hist.includes('g-linea'), 'falta el historial de la tanda de tomate');
+  e.llamar('setStockTomate');
+  e.enviarFormulario('#form', { calibre: '1', kg: '4' });
+  assert.equal(e.llamar('stockTomate', '1'), 4);
+  assert.ok(e.llamar('tomatePage').includes('Nuevo conteo'));
+});
+
+prueba('34. Ninguna funcion de la app tapa history del navegador (si no, el boton atras saca de la app)', () => {
+  const e = crearEntorno();
+  assert.notEqual(e.eval('typeof history'), 'function');
+  assert.equal(e.eval('typeof navAtras'), 'function');
 });
 
 // --- Ejecucion ---
