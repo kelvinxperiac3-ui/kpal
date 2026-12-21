@@ -593,6 +593,64 @@ prueba('34. Ninguna funcion de la app tapa history del navegador (si no, el boto
   assert.equal(e.eval('typeof navAtras'), 'function');
 });
 
+prueba('35. Editar una venta con varios abonos conserva el historial de cobros', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCliente({ id: 'c2' });
+  const o = e.crearVenta({ id: 'o1', clientId: 'c1', kg: 10, price: 1000, date: '2026-11-20', deliveredDate: '2026-11-20', paid: 7000 });
+  e.crearPago({ id: 'p1', clientId: 'c1', orderId: 'o1', amount: 3000, date: '2026-11-25' });
+  e.crearPago({ id: 'p2', clientId: 'c1', orderId: 'o1', amount: 4000, date: '2026-12-02' });
+  // sube lo pagado: se suma al ultimo abono, el primero no se toca
+  e.llamar('editSale', 'o1');
+  e.enviarFormulario('#form', { paid: '8000' });
+  let ps = e.datos().payments;
+  assert.equal(ps.length, 2);
+  assert.equal(ps.find((p) => p.id === 'p1').amount, 3000);
+  assert.equal(ps.find((p) => p.id === 'p2').amount, 5000);
+  // baja lo pagado: se descuenta del ultimo abono y los anteriores quedan
+  e.llamar('editSale', 'o1');
+  e.enviarFormulario('#form', { paid: '4000' });
+  ps = e.datos().payments;
+  assert.equal(ps.find((p) => p.id === 'p1').amount, 3000);
+  assert.equal(ps.find((p) => p.id === 'p2').amount, 1000);
+  assert.equal(o.paid, 4000);
+  // cambia de cliente: los abonos se van con la venta y mantienen sus fechas
+  e.llamar('editSale', 'o1');
+  e.enviarFormulario('#form', { clientId: 'c2' });
+  ps = e.datos().payments;
+  assert.equal(ps.length, 2);
+  assert.ok(ps.every((p) => p.clientId === 'c2'));
+  assert.equal(ps.find((p) => p.id === 'p1').date, '2026-11-25');
+});
+
+prueba('36. Restaurar un respaldo: filas malas fuera, ids limpios, copia previa y aviso si no cabe', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', name: 'Original' });
+  const malo = { clients: [null, 5, { id: "x');alert(1)//", name: 'Ana' }], orders: [[], { id: 'o1', clientId: "x');alert(1)//", date: '2026-12-01<img>' }], version: 1 };
+  e.llamar('importData', { files: [{ content: JSON.stringify(malo) }], value: 'x' });
+  const d = e.datos();
+  assert.equal(d.clients.length, 1);
+  assert.ok(!/['"();<>]/.test(d.clients[0].id));
+  assert.equal(d.orders.length, 1);
+  assert.equal(d.orders[0].clientId, d.clients[0].id);
+  assert.ok(!/[<>]/.test(d.orders[0].date));
+  assert.ok(JSON.parse(e.store.get('kpal-v1-antes-restaurar')).clients.some((c) => c.name === 'Original'));
+  // si no cabe, los datos de antes no se tocan
+  const e2 = crearEntorno(null, { quotaLimit: 3000 });
+  e2.crearCliente({ id: 'c1', name: 'Original' });
+  const grande = { clients: Array.from({ length: 200 }, (_, i) => ({ id: 'z' + i, name: 'Cliente numero ' + i })), orders: [] };
+  e2.llamar('importData', { files: [{ content: JSON.stringify(grande) }], value: 'x' });
+  assert.equal(e2.datos().clients.length, 1);
+  assert.equal(e2.datos().clients[0].name, 'Original');
+  assert.ok(e2.alertas.some((a) => a.includes('No se pudo restaurar')));
+});
+
+prueba('37. Datos dañados al abrir: se guarda una copia aparte y no se pierde el texto', () => {
+  const e = crearEntorno('{esto no es json');
+  assert.equal(e.store.get('kpal-v1-danado'), '{esto no es json');
+  assert.equal(e.datos().clients.length, 0);
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
