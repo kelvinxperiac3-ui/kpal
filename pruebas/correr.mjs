@@ -661,6 +661,32 @@ prueba('38. Ganancias sin compras avisa en vez de mostrar margen 100%', () => {
   assert.ok(!html.includes('100%'));
 });
 
+prueba('39. Lista de clientes: muestra 30, Ver mas, filtro con deuda, orden y sector', () => {
+  const e = crearEntorno();
+  for (let i = 0; i < 45; i++) e.crearCliente({ id: 'c' + i, name: 'Cliente ' + String(i).padStart(2, '0'), sector: i % 2 ? 'Centro' : 'Norte' });
+  e.crearVenta({ id: 'o1', clientId: 'c5', kg: 10, price: 1000, paid: 0 });
+  e.llamar('go', 'clientes');
+  let html = e.contenidoHtml();
+  assert.equal((html.match(/<article class="item">/g) || []).length, 30);
+  assert.ok(html.includes('Ver 15 más'));
+  e.llamar('verMasClientes');
+  html = e.llamar('clientesLista');
+  assert.equal((html.match(/<article class="item">/g) || []).length, 45);
+  e.llamar('setCliF', 'f', 'deuda');
+  html = e.contenidoHtml();
+  assert.equal((html.match(/<article class="item">/g) || []).length, 1);
+  assert.ok(html.includes('Cliente 05'));
+  e.llamar('setCliF', 'f', 'todos');
+  e.llamar('setCliF', 's', 'Centro');
+  html = e.contenidoHtml();
+  assert.ok(!html.includes('Cliente 00'));
+  assert.ok(html.includes('Cliente 01'));
+  e.llamar('setCliF', 's', '');
+  e.llamar('setCliF', 'o', 'nombre');
+  html = e.contenidoHtml();
+  assert.ok(html.indexOf('Cliente 00') < html.indexOf('Cliente 01'));
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
