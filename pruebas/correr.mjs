@@ -651,6 +651,16 @@ prueba('37. Datos dañados al abrir: se guarda una copia aparte y no se pierde e
   assert.equal(e.datos().clients.length, 0);
 });
 
+prueba('38. Ganancias sin compras avisa en vez de mostrar margen 100%', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearVenta({ id: 'o1', clientId: 'c1', kg: 10, price: 1000, paid: 10000 });
+  e.llamar('go', 'ganancias');
+  const html = e.contenidoHtml();
+  assert.ok(html.includes('Faltan compras'));
+  assert.ok(!html.includes('100%'));
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
