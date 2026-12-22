@@ -747,6 +747,67 @@ prueba('43. El selector de producto solo muestra tomates con stock', () => {
   h = e.llamar('opcionesItem', 't3');
   assert.ok(h.includes('value="t3"'));
 });
+prueba('44. Limon por malla: compra, pedido, entrega, merma, cierre y ganancias por producto', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.llamar('compraTomate', null, 'limon');
+  e.enviarFormulario('#form', { date: '2026-12-10', name: 'Proveedor Prueba', kg: '10', price: '3000', extra: '2000' });
+  const d0 = e.datos();
+  assert.equal(d0.purchases[0].prod, 'limon');
+  assert.equal(d0.purchases[0].calibre, undefined);
+  assert.equal(e.llamar('ledger', 'limon').stock, 10);
+  assert.equal(e.llamar('stock'), null);
+  e.llamar('newOrder', c.id);
+  e.enviarFormulario('#form', { clientId: c.id, que: 'limon', kg: '4', price: '5000' });
+  const o = e.datos().orders[0];
+  assert.equal(o.prod, 'limon');
+  assert.equal(o.que, undefined);
+  e.llamar('deliver', o.id);
+  e.enviarFormulario('#form', { amount: '0' });
+  assert.equal(e.llamar('ledger', 'limon').stock, 6);
+  assert.equal(e.eval("owed('c1')"), 20000);
+  e.llamar('mermaTomate', 'limon');
+  e.enviarFormulario('#form', { date: '2026-12-11', kg: '2', cause: 'Otra' });
+  assert.equal(e.llamar('ledger', 'limon').stock, 4);
+  const tr = e.llamar('reporte', '2026-12-01', '2026-12-31', 'todo');
+  assert.equal(tr.ventas, 20000);
+  assert.equal(tr.ganancia, 800);
+  assert.equal(e.llamar('reporte', '2026-12-01', '2026-12-31', 'limon').ventas, 20000);
+  assert.equal(e.llamar('reporte', '2026-12-01', '2026-12-31', 'tomate').ventas, 0);
+  assert.equal(e.llamar('reporte', '2026-12-01', '2026-12-31', 'palta').ventas, 0);
+  const lote = e.llamar('ledger', 'limon').batches[0];
+  e.llamar('cerrarTomate', lote.id, 'limon');
+  assert.equal(e.llamar('ledger', 'limon').stock, 0);
+});
+
+prueba('45. Mallas: selector con stock, texto de cantidades y conteo de cebolla', () => {
+  const e = crearEntorno({ clients: [], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  let h = e.llamar('opcionesItem', '');
+  assert.ok(!h.includes('value="limon"') && !h.includes('value="cebolla"'));
+  e.eval("db.purchases.push({id:'pl1',prod:'limon',date:today(),name:'Lote',kg:5,price:2000,extra:0,createdAt:new Date().toISOString()})");
+  h = e.llamar('opcionesItem', '');
+  assert.ok(h.includes('value="limon"') && !h.includes('value="cebolla"'));
+  assert.ok(e.llamar('opcionesItem', 'cebolla').includes('value="cebolla"'));
+  const t = e.llamar('sumaCant', [{ prod: 'limon', kg: 3 }, { prod: 'cebolla', kg: 1 }, { kg: 2 }]);
+  assert.ok(t.includes('3 mallas de limón') && t.includes('1 malla de cebolla'));
+  e.llamar('setStockTomate', 'cebolla');
+  e.enviarFormulario('#form', { kg: '7' });
+  assert.equal(e.llamar('ledger', 'cebolla').stock, 7);
+  const ult = e.datos().purchases.at(-1);
+  assert.equal(ult.prod, 'cebolla');
+  assert.equal(ult.calibre, undefined);
+});
+
+prueba('46. Tandas: pestanas de Limones y Cebollas y su pagina de mallas', () => {
+  const e = crearEntorno({ clients: [], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  const s = e.llamar('selectorProducto');
+  assert.ok(s.includes('Limones') && s.includes('Cebollas') && s.includes('Tomates') && s.includes('Paltas'));
+  const pg = e.llamar('tomatePage', 'limon');
+  assert.ok(pg.includes('Mallas disponibles') && pg.includes('Nuevo conteo'));
+  e.eval("prodVista='cebolla'");
+  assert.ok(e.llamar('tandasPage').includes('Mallas disponibles'));
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
