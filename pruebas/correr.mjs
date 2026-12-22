@@ -808,6 +808,58 @@ prueba('46. Tandas: pestanas de Limones y Cebollas y su pagina de mallas', () =>
   assert.ok(e.llamar('tandasPage').includes('Mallas disponibles'));
 });
 
+prueba('47. Gastos sueltos: registrar, no aceptar cero, editar, borrar con permiso y cuentas del balance', () => {
+  const e = crearEntorno({ clients: [], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  e.crearCompra({ id: 'pb1', date: '2026-12-05', kg: 10, price: 1000, extra: 0 });
+  e.eval("db.orders.push({id:'ob1',clientId:'c1',kg:4,price:3000,status:'Entregado',date:'2026-12-10',deliveredDate:'2026-12-10',paid:12000});db.payments.push({id:'pg1',orderId:'ob1',amount:12000,date:'2026-12-10'})");
+  e.llamar('gasto');
+  e.enviarFormulario('#form', { date: '2026-12-12', cat: 'Bencina', amount: '0', concept: '' });
+  assert.equal(e.datos().expenses.length, 0);
+  assert.ok(e.alertas.some((a) => a.includes('monto mayor a cero')));
+  e.llamar('gasto');
+  e.enviarFormulario('#form', { date: '2026-12-12', cat: 'Bencina', amount: '8000', concept: 'viaje' });
+  const g = e.datos().expenses;
+  assert.equal(g.length, 1);
+  assert.equal(g[0].amount, 8000);
+  const b = e.llamar('balanceDatos', '2026-12-01', '2026-12-31');
+  assert.equal(b.r.ventas, 12000);
+  assert.equal(b.r.ganancia, 8000);
+  assert.equal(b.gasto, 8000);
+  assert.equal(b.neto, 0);
+  assert.equal(b.caja, 12000 - 10000 - 8000);
+  e.llamar('gasto', g[0].id);
+  e.enviarFormulario('#form', { date: '2026-12-12', cat: 'Sueldos', amount: '5000', concept: '' });
+  assert.equal(e.datos().expenses[0].amount, 5000);
+  assert.equal(e.datos().expenses[0].cat, 'Sueldos');
+  assert.equal(e.llamar('balanceDatos', '2026-12-01', '2026-12-31').neto, 3000);
+  assert.equal(e.llamar('balanceDatos', '2026-11-01', '2026-11-30').gasto, 0);
+  e.setConfirm(false);
+  e.llamar('borrarGasto', g[0].id);
+  assert.equal(e.datos().expenses.length, 1);
+  e.setConfirm(true);
+  e.llamar('borrarGasto', g[0].id);
+  assert.equal(e.datos().expenses.length, 0);
+});
+
+prueba('48. Balance total: pantalla, mercaderia al costo y respaldo con gastos', () => {
+  const e = crearEntorno({ clients: [], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  e.crearCompra({ id: 'pb1', date: '2026-12-05', kg: 10, price: 1000, extra: 0 });
+  e.eval("db.orders.push({id:'ob1',clientId:'c1',kg:4,price:3000,status:'Entregado',date:'2026-12-10',deliveredDate:'2026-12-10',paid:5000});db.purchases.push({id:'pl1',prod:'limon',date:'2026-12-06',name:'Lote',kg:5,price:2000,extra:0,createdAt:new Date().toISOString()});db.expenses.push({id:'gx1',date:'2026-12-12',cat:'Bencina',amount:3000,concept:'',createdAt:new Date().toISOString()})");
+  assert.equal(e.llamar('inventarioCosto'), 6000 + 10000);
+  e.eval("periodo='Todo'");
+  const h = e.llamar('balancePage');
+  assert.ok(h.includes('Balance total') && h.includes('Resultado neto') && h.includes('Lo que tienes hoy'));
+  assert.ok(h.includes('Bencina') && h.includes('Gastos sueltos'));
+  assert.ok(h.includes('Paltas') && !h.includes('Cebollas'));
+  assert.ok(e.llamar('gananciasPage').includes('balance total'));
+  const copia = JSON.parse(e.llamar('respaldoJSON'));
+  assert.equal(copia.expenses.length, 1);
+  const viejo = e.llamar('normalize', { clients: [], orders: [] });
+  assert.ok(Array.isArray(viejo.expenses) && viejo.expenses.length === 0);
+  const nuevo = e.llamar('normalize', copia);
+  assert.equal(nuevo.expenses[0].amount, 3000);
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
