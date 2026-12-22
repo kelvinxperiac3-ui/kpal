@@ -735,6 +735,18 @@ prueba('42. Cierre del dia, barra inferior y menu con boton atras', () => {
   assert.ok(h.includes('$20.000'));
   assert.ok(e.eval("typeof menuVolviendo") === 'boolean');
 });
+
+prueba('43. El selector de producto solo muestra tomates con stock', () => {
+  const e = crearEntorno({ clients: [], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  let h = e.llamar('opcionesItem', '');
+  assert.ok(!h.includes('value="t1"') && !h.includes('value="t2"') && !h.includes('value="t3"'));
+  assert.ok(h.includes('Paltas'));
+  e.eval("db.purchases.push({id:'pt1',prod:'tomate',calibre:'1',date:today(),name:'Lote',kg:10,price:1000,extra:0,createdAt:new Date().toISOString()})");
+  h = e.llamar('opcionesItem', '');
+  assert.ok(h.includes('value="t1"') && !h.includes('value="t2"'));
+  h = e.llamar('opcionesItem', 't3');
+  assert.ok(h.includes('value="t3"'));
+});
 // --- Ejecucion ---
 
 let pasaron = 0;

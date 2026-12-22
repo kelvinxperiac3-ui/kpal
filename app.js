@@ -1,4 +1,4 @@
-const KEY='kpal-v1',VERSION='2.48';
+const KEY='kpal-v1',VERSION='2.49';
 const SECTORES=['Punta Mira','Sindempart','San Juan','Tierras Blancas','El Bosque','La Cantera','Tongoy','Guanaqueros'];
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL'), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8), today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}, fmt=d=>d?esc(String(d).split('-').reverse().join('/')):'Sin fecha',kg=n=>Number(n||0).toLocaleString('es-CL',{maximumFractionDigits:2})+' kg',pct=n=>((Number(n)||0)*100).toLocaleString('es-CL',{maximumFractionDigits:1})+'%',r3=n=>Math.round((Number(n)||0)*1000)/1000;
 function normalizeSettings(s){s=s&&typeof s==='object'?s:{};let d=Number(s.inactiveDays);return {...s,inactiveDays:Number.isFinite(d)&&d>0?d:14,routeOrder:Array.isArray(s.routeOrder)?s.routeOrder.filter(x=>typeof x==='string'&&x).map(x=>x.replace(/[^\w.:-]/g,'')).filter(Boolean):[]}}
@@ -43,7 +43,7 @@ function prodDe(item){return item?{prod:'tomate',calibre:item.slice(1)}:{}}
 function quedan(item){return item?stockTomate(item.slice(1)):stock()}
 function cantItem(n,item){return item?gam(n):kg(n)}
 function precioDe(cid,item){if(!item)return client(cid)?.defaultPrice||'';let v=db.orders.filter(o=>clave(o)===item).sort((a,b)=>(b.deliveredDate||b.date||'').localeCompare(a.deliveredDate||a.date||''));return (v.find(o=>o.clientId===cid)||v[0])?.price||''}
-function opcionesItem(actual,soloTomate){return (soloTomate?'':'<option value="">🥑 Paltas (por kilo)</option>')+Object.entries(CALIBRES).map(([c,n])=>'<option value="t'+c+'" '+('t'+c===actual?'selected':'')+'>🍅 Tomate '+n.toLowerCase()+' · quedan '+stockTomate(c)+'</option>').join('')}
+function opcionesItem(actual,soloTomate){return (soloTomate?'':'<option value="">🥑 Paltas (por kilo)</option>')+Object.entries(CALIBRES).filter(([c])=>'t'+c===actual||stockTomate(c)>0).map(([c,n])=>'<option value="t'+c+'" '+('t'+c===actual?'selected':'')+'>🍅 Tomate '+n.toLowerCase()+' · quedan '+stockTomate(c)+'</option>').join('')}
 function campoItem(actual,soloTomate){return '<label>¿Qué vendes?<select name="que">'+opcionesItem(actual,soloTomate)+'</select></label>'}
 function ajustarItem(f,item){let q=f.elements.kg;f.querySelector('.l-cant').textContent=item?'Gamelas':'Kilos';f.querySelector('.l-precio').textContent=item?'Precio por gamela ($)':'Precio por kilo ($)';q.step=item?'1':'0.01';q.min=item?'1':'0.01';let t=f.querySelector('.tanda-box');if(t)t.innerHTML=campoTanda('',false,item)}
 let prodFiltro='todo';
