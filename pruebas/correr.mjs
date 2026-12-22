@@ -687,6 +687,21 @@ prueba('39. Lista de clientes: muestra 30, Ver mas, filtro con deuda, orden y se
   assert.ok(html.indexOf('Cliente 00') < html.indexOf('Cliente 01'));
 });
 
+
+prueba('40. Contabilidad: resultados, compras y flujo de caja, y CSV', () => {
+  const e = crearEntorno({ clients: [{ id: 'c1', name: 'Ana' }], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  const hoy = e.eval('today()');
+  e.crearCompra({ date: hoy, name: 'Lote', kg: 100, price: 1000, extra: 5000 });
+  const v = e.crearVenta({ clientId: 'c1', kg: 40, price: 2500, date: hoy });
+  const c = e.eval("contab('0000-01-01','9999-12-31','todo')");
+  assert.strictEqual(c.comprado, 105000);
+  assert.strictEqual(c.rep.ventas, 100000);
+  assert.strictEqual(c.bruta, c.rep.ventas - c.rep.costo);
+  assert.strictEqual(c.caja, c.rep.cobrado - 105000);
+  const csv = e.eval("contabilidadCSV('0000-01-01','9999-12-31','todo')");
+  assert.ok(csv.includes('Venta;') && csv.includes('Compra;') && csv.includes('Ana'));
+  assert.ok(e.eval("contabilidadHtml('0000-01-01','9999-12-31','todo')").includes('Dinero que quedó'));
+});
 // --- Ejecucion ---
 
 let pasaron = 0;
