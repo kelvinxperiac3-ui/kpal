@@ -90,3 +90,11 @@ dialog::backdrop{background:rgba(14,34,20,.7)}
 .respaldo-opciones{display:grid;gap:6px;margin-top:12px}.respaldo-opciones button{width:100%;padding:14px}.respaldo-opciones p{margin:0 0 10px;font-size:12px}
 
 .chip{min-height:40px;padding:6px 12px;font-size:14px}.filtros{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}.filtros label{flex:1 1 140px;font-size:12px;color:#526b56;font-weight:700}.filtros select{width:100%;margin-top:3px}.lista-cuenta{margin:0 0 8px;font-size:13px}.ver-mas{width:100%;margin:6px 0 12px}
+
+nav.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#fff;border-top:1px solid #dfe6d8;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(20,46,27,.08)}
+nav.bottombar button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;border:0;border-bottom:0;background:none;color:#5b6b5b;font-size:12px;font-weight:700;border-radius:12px}
+nav.bottombar button i{font-style:normal;font-size:20px;line-height:1}
+nav.bottombar button.active{background:#e9f3dc;color:#1f4a2b;border-bottom:0}
+body.menu-open nav.bottombar{display:none}
+main{padding-bottom:96px}
+@media(min-width:801px){nav.bottombar{display:none}main{padding-bottom:80px}}

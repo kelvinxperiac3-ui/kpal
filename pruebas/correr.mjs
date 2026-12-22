@@ -723,6 +723,18 @@ prueba('41. Buscador de pedidos y mermas por causa', () => {
   assert.strictEqual(m[0].k, 'Golpeadas');
   assert.strictEqual(m[0].n, 2);
 });
+
+prueba('42. Cierre del dia, barra inferior y menu con boton atras', () => {
+  const e = crearEntorno({ clients: [{ id: 'c1', name: 'Ana' }], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  assert.strictEqual(e.llamar('cierreDiaHtml'), '');
+  const hoy = e.eval('today()');
+  e.crearCompra({ date: hoy, name: 'Lote', kg: 100, price: 1000 });
+  e.crearVenta({ clientId: 'c1', kg: 10, price: 2000, date: hoy });
+  const h = e.llamar('cierreDiaHtml');
+  assert.ok(h.includes('Cierre de hoy') && h.includes('Ventas (1)'));
+  assert.ok(h.includes('$20.000'));
+  assert.ok(e.eval("typeof menuVolviendo") === 'boolean');
+});
 // --- Ejecucion ---
 
 let pasaron = 0;
