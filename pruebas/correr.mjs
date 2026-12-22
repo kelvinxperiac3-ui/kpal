@@ -860,6 +860,49 @@ prueba('48. Balance total: pantalla, mercaderia al costo y respaldo con gastos',
   assert.equal(nuevo.expenses[0].amount, 3000);
 });
 
+prueba('49. Cuenta con varios productos: palta + tomate + cebolla, un solo abono y deuda correcta', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.crearCompra({ kg: 50, price: 1000 });
+  e.llamar('compraTomate');
+  compraT(e, { kg: '12', price: '8000' });
+  e.eval("db.purchases.push({id:'pc',prod:'cebolla',kg:5,price:3000,date:'2026-12-10',supplier:'X'});save()");
+  e.llamar('go', 'venta');
+  // 1.er producto: palta, se agrega a la cuenta
+  const f = e.eval("document.querySelector('#venta-form')");
+  e.eval("ventaLineas.push({que:'',kg:'10',price:'2000',total:20000})");
+  e.eval("ventaLineas.push({que:'t1',kg:'1',price:'12000',total:12000})");
+  e.enviarFormulario('#venta-form', { clientId: c.id, que: 'cebolla', kg: '1', price: '6000', total: '6000', amount: '10000' });
+  const os = e.datos().orders;
+  assert.equal(os.length, 3);
+  assert.ok(os.every(o => o.cuentaId && o.cuentaId === os[0].cuentaId), 'comparten cuenta');
+  assert.equal(os.map(o => o.prod || 'palta').sort().join(','), 'cebolla,palta,tomate');
+  assert.equal(e.eval("owed('c1')"), 28000);
+  assert.equal(os.reduce((s, o) => s + o.paid, 0), 10000);
+  assert.equal(e.eval('ventaLineas.length'), 0, 'la cuenta se limpia');
+  const r = e.llamar('reporte', '2000-01-01', '2999-12-31');
+  assert.equal(r.ventas, 38000);
+  const t = e.llamar('cuentaTexto', { prev: 0, total: 38000, abono: 10000, items: [{ kg: 10, price: 2000, total: 20000 }, { prod: 'tomate', calibre: '1', kg: 1, price: 12000, total: 12000 }, { prod: 'cebolla', kg: 1, price: 6000, total: 6000 }] }, 'corto');
+  assert.ok(t.includes('+20.000') && t.includes('+12.000') && t.includes('+6.000') && t.includes('28.000'));
+});
+
+prueba('50. Cuenta con varios productos: no deja gamelas con decimales y una venta sola se ve igual', () => {
+  const e = crearEntorno();
+  const c = e.crearCliente({ id: 'c1' });
+  e.crearCompra({ kg: 50, price: 1000 });
+  e.llamar('go', 'venta');
+  e.eval("ventaLineas.push({que:'t1',kg:'1.5',price:'12000',total:18000})");
+  e.enviarFormulario('#venta-form', { clientId: c.id, que: '', kg: '5', price: '2000', total: '10000', amount: '0' });
+  assert.equal(e.datos().orders.length, 0, 'no registra');
+  assert.ok(e.alertas.length > 0);
+  e.eval('ventaLineas.length=0');
+  e.enviarFormulario('#venta-form', { clientId: c.id, que: '', kg: '5', price: '2000', total: '10000', amount: '0' });
+  const os = e.datos().orders;
+  assert.equal(os.length, 1);
+  assert.equal(os[0].cuentaId, undefined);
+  assert.equal(e.eval("owed('c1')"), 10000);
+});
+
 // --- Ejecucion ---
 
 let pasaron = 0;
