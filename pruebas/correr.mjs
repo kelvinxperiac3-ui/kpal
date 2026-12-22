@@ -702,6 +702,27 @@ prueba('40. Contabilidad: resultados, compras y flujo de caja, y CSV', () => {
   assert.ok(csv.includes('Venta;') && csv.includes('Compra;') && csv.includes('Ana'));
   assert.ok(e.eval("contabilidadHtml('0000-01-01','9999-12-31','todo')").includes('Dinero que quedó'));
 });
+
+prueba('41. Buscador de pedidos y mermas por causa', () => {
+  const e = crearEntorno({ clients: [{ id: 'c1', name: 'Ana' }, { id: 'c2', name: 'Beto' }], orders: [], payments: [], purchases: [], losses: [], batches: [] });
+  const hoy = e.eval('today()');
+  e.crearCompra({ date: hoy, name: 'Lote', kg: 100, price: 1000 });
+  e.crearVenta({ clientId: 'c1', kg: 10, price: 2000, date: hoy });
+  e.crearVenta({ clientId: 'c2', kg: 10, price: 2000, date: hoy });
+  e.crearMerma({ kg: 5, reason: 'Golpeadas', date: hoy });
+  e.crearMerma({ kg: 3, reason: 'Golpeadas', date: hoy });
+  assert.strictEqual((e.llamar('pedidosLista').match(/<article/g) || []).length, 2);
+  e.eval("pedQ='beto'");
+  const h = e.llamar('pedidosLista');
+  assert.strictEqual((h.match(/<article/g) || []).length, 1);
+  assert.ok(h.includes('Beto') && !h.includes('Ana'));
+  e.eval("pedQ='zzz'");
+  assert.ok(e.llamar('pedidosLista').includes('Sin resultados'));
+  const m = e.eval("mermasPorCausa(reporte('0000-01-01','9999-12-31','todo'))");
+  assert.strictEqual(m.length, 1);
+  assert.strictEqual(m[0].k, 'Golpeadas');
+  assert.strictEqual(m[0].n, 2);
+});
 // --- Ejecucion ---
 
 let pasaron = 0;
