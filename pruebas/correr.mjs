@@ -967,6 +967,16 @@ prueba('54. Ruta: la tarjeta muestra sector, WhatsApp y Como llegar; Inicio tien
 });
 
 
+prueba('55. Historial: varios productos del mismo cliente salen en una sola fila', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.eval("db.orders.push({id:'a',clientId:'c1',kg:10,price:2000,date:today(),status:'Entregado',paid:0,cuentaId:'k1',deliveredAt:'2026-12-23T10:00:00Z',deliveredDate:today()},{id:'b',clientId:'c1',prod:'cebolla',kg:2,price:6000,date:today(),status:'Entregado',paid:0,cuentaId:'k1',deliveredAt:'2026-12-23T10:00:00Z',deliveredDate:today()},{id:'c',clientId:'c1',kg:3,price:2000,date:today(),status:'Entregado',paid:0,deliveredAt:'2026-12-23T11:00:00Z',deliveredDate:today()});save()");
+  const h = e.eval("histFilas(db.orders)");
+  assert.equal((h.match(/<article/g) || []).length, 2);
+  assert.ok(h.includes('$32.000'), 'suma de la cuenta');
+});
+
+
 let pasaron = 0;
 let fallaron = 0;
 
