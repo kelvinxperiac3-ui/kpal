@@ -98,3 +98,5 @@ nav.bottombar button.active{background:#e9f3dc;color:#1f4a2b;border-bottom:0}
 body.menu-open nav.bottombar{display:none}
 main{padding-bottom:96px}
 @media(min-width:801px){nav.bottombar{display:none}main{padding-bottom:80px}}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0}.chip{border:1px solid #cfdcc6;background:#fff;color:#2d603b;border-radius:20px;padding:9px 14px;font-weight:700;min-height:40px}.chip:active{background:#e9f3dc}#v-repetir{width:100%;text-align:left}.entrega-rapida{display:grid;grid-template-columns:1fr;gap:8px}.entrega-rapida button{padding:15px;font-size:15px}.stats.tres .stat strong{overflow-wrap:normal;white-space:nowrap;font-size:clamp(16px,5vw,25px)}

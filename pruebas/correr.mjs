@@ -905,6 +905,34 @@ prueba('50. Cuenta con varios productos: no deja gamelas con decimales y una ven
 
 // --- Ejecucion ---
 
+prueba('51. Entregar en 2 toques: «pagó todo» salda deuda anterior y entrega; «paga después» deja deuda', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.crearCompra({ kg: 100, price: 1000 });
+  e.eval("db.orders.push({id:'v0',clientId:'c1',kg:5,price:2000,date:'2026-12-01',status:'Entregado',deliveredDate:'2026-12-01',paid:0},{id:'p1',clientId:'c1',kg:10,price:2000,date:today(),status:'Pendiente',paid:0},{id:'p2',clientId:'c1',kg:3,price:2000,date:today(),status:'Pendiente',paid:0});save()");
+  e.llamar('deliver', 'p1');
+  assert.ok(e.modalHtml().includes('pagó todo') && e.modalHtml().includes('paga después'));
+  e.llamar('entregarPedido', 'p1', 'todo');
+  assert.equal(e.eval("db.orders.find(o=>o.id==='p1').status"), 'Entregado');
+  assert.equal(e.eval("owed('c1')"), 0);
+  e.llamar('deliver', 'p2');
+  e.llamar('entregarPedido', 'p2', 'nada');
+  assert.equal(e.eval("db.orders.find(o=>o.id==='p2').status"), 'Entregado');
+  assert.equal(e.eval("owed('c1')"), 6000);
+});
+
+prueba('52. Nueva venta: ultimos clientes y «lo mismo de la ultima vez» (cuenta completa)', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', name: 'Ana' });
+  e.crearCliente({ id: 'c2', name: 'Boris' });
+  e.crearCompra({ kg: 100, price: 1000 });
+  e.eval("db.orders.push({id:'a1',clientId:'c1',kg:7,price:1900,date:'2026-12-20',status:'Entregado',deliveredAt:'2026-12-20T10:00:00Z',deliveredDate:'2026-12-20',paid:0},{id:'a2',clientId:'c1',prod:'cebolla',kg:2,price:6000,cuentaId:'x',date:'2026-12-21',status:'Entregado',deliveredAt:'2026-12-21T10:00:00Z',deliveredDate:'2026-12-21',paid:0},{id:'a3',clientId:'c1',kg:4,price:2000,cuentaId:'x',date:'2026-12-21',status:'Entregado',deliveredAt:'2026-12-21T10:00:01Z',deliveredDate:'2026-12-21',paid:0});save()");
+  const html = e.llamar('recientesHtml');
+  assert.ok(html.includes('Ana') && !html.includes('Boris'), 'solo clientes con ventas');
+  assert.equal(e.llamar('ultimasVentas', 'c1').length, 2, 'la ultima cuenta tenia 2 productos');
+  assert.equal(e.llamar('ultimasVentas', 'c2').length, 0);
+});
+
 let pasaron = 0;
 let fallaron = 0;
 
