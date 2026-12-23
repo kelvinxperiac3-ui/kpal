@@ -100,3 +100,5 @@ main{padding-bottom:96px}
 @media(min-width:801px){nav.bottombar{display:none}main{padding-bottom:80px}}
 
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0}.chip{border:1px solid #cfdcc6;background:#fff;color:#2d603b;border-radius:20px;padding:9px 14px;font-weight:700;min-height:40px}.chip:active{background:#e9f3dc}#v-repetir{width:100%;text-align:left}.entrega-rapida{display:grid;grid-template-columns:1fr;gap:8px}.entrega-rapida button{padding:15px;font-size:15px}.stats.tres .stat strong{overflow-wrap:normal;white-space:nowrap;font-size:clamp(16px,5vw,25px)}
+
+.venta-ok{position:sticky;bottom:86px;z-index:6;width:100%;padding:16px;font-size:16px;box-shadow:0 6px 18px rgba(20,46,27,.35)}@media(min-width:801px){.venta-ok{bottom:12px}}.acceso-rapido{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}.acceso-rapido button{padding:14px 6px;font-size:14px}.acceso-lista{display:grid;gap:10px;margin-top:14px}.acceso-lista button{padding:16px;font-size:16px;text-align:left}#en-extras details{margin:10px 0}#en-extras summary{cursor:pointer;font-weight:700;color:#315e3b;padding:8px 0}

@@ -933,6 +933,40 @@ prueba('52. Nueva venta: ultimos clientes y «lo mismo de la ultima vez» (cuent
   assert.equal(e.llamar('ultimasVentas', 'c2').length, 0);
 });
 
+prueba('53. Entregar un pedido de Ruta con otro producto: una cuenta, un cobro, deuda correcta', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', phone: '+56912345678', sector: 'San Juan' });
+  e.crearCompra({ kg: 100, price: 1000 });
+  e.eval("db.purchases.push({id:'pc',prod:'cebolla',kg:5,price:3000,date:'2026-12-10',supplier:'X'});db.orders.push({id:'p1',clientId:'c1',kg:10,price:2000,date:today(),status:'Pendiente',paid:0});save()");
+  e.llamar('deliver', 'p1');
+  e.eval("entregaExtras.push({que:'cebolla',kg:2,price:6000,total:12000})");
+  e.llamar('entregarPedido', 'p1', 20000);
+  const os = e.datos().orders;
+  assert.equal(os.length, 2);
+  assert.ok(os[0].cuentaId && os[0].cuentaId === os[1].cuentaId, 'comparten cuenta');
+  assert.ok(os.every(o => o.status === 'Entregado'));
+  assert.equal(e.eval("owed('c1')"), 12000);
+  assert.equal(e.eval('entregaExtras.length'), 0);
+  // pagó todo con extras
+  e.eval("db.orders.push({id:'p2',clientId:'c1',kg:1,price:1000,date:today(),status:'Pendiente',paid:0});save()");
+  e.llamar('deliver', 'p2');
+  e.eval("entregaExtras.push({que:'cebolla',kg:1,price:6000,total:6000})");
+  e.llamar('entregarPedido', 'p2', 'todo');
+  assert.equal(e.eval("owed('c1')"), 0);
+});
+
+prueba('54. Ruta: la tarjeta muestra sector, WhatsApp y Como llegar; Inicio tiene accesos rapidos', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', phone: '+56912345678', sector: 'San Juan' });
+  e.eval("db.orders.push({id:'p1',clientId:'c1',kg:10,price:2000,date:today(),status:'Pendiente',paid:0});save()");
+  const h = e.llamar('rutaCard', e.eval("db.orders[0]"), 1);
+  assert.ok(h.includes('San Juan') && h.includes('WhatsApp') && h.includes('Cómo llegar') && h.includes('Llamar'));
+  e.llamar('go', 'inicio');
+  const inicio = e.eval("document.querySelector('#content').innerHTML");
+  assert.ok(inicio.includes('+ Compra') && inicio.includes('+ Merma') && inicio.includes('+ Gasto'));
+});
+
+
 let pasaron = 0;
 let fallaron = 0;
 
