@@ -107,3 +107,5 @@ main{padding-bottom:96px}
 .v-pago-fila{display:flex;align-items:flex-end;gap:8px}.v-pago-fila label{flex:1;min-width:0}.v-pago-fila .venta-pago{flex:none;display:flex;gap:6px;margin:0}.v-pago-fila .venta-pago button{padding:12px 9px;font-size:13.5px}.venta .venta-total{padding:10px 14px}
 .v-pago-fila .venta-pago button{white-space:nowrap}.v-pago-fila label{font-size:14px}.venta .chip{padding:6px 14px;min-height:0;font-size:15px}.venta input,.venta select{padding-top:11px;padding-bottom:11px}.venta label{font-size:14px}.venta .venta-total input{padding-top:8px;padding-bottom:8px}#content>.section-head:first-child,#content>.head:first-child{margin-bottom:8px}
 .venta{padding:14px}.venta .v-pago-fila .venta-pago button{padding:12px 8px}.venta-ok{margin-top:2px}
+
+#banner-offline{position:fixed;left:0;right:0;top:0;z-index:60;background:#7a4b00;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:4px 8px}

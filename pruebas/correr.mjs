@@ -977,6 +977,28 @@ prueba('55. Historial: varios productos del mismo cliente salen en una sola fila
 });
 
 
+prueba('56. Historial por cliente y semana: una fila por cliente y pasada', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.eval("db.orders.push({id:'a',clientId:'c1',kg:10,price:2000,date:today(),status:'Entregado',paid:0,cuentaId:'k1',deliveredAt:'2026-12-23T10:00:00Z',deliveredDate:today()},{id:'b',clientId:'c1',prod:'cebolla',kg:2,price:6000,date:today(),status:'Entregado',paid:0,cuentaId:'k1',deliveredAt:'2026-12-23T10:00:00Z',deliveredDate:today()});save();histVista='cliente';histCliente='c1'");
+  const h = e.eval("histClienteHtml()");
+  assert.equal((h.match(/<article/g) || []).length, 1);
+  e.eval("histVista='semana';histFecha=null");
+  const sem = e.eval("historialPage()");
+  assert.ok(sem.includes('1 venta '), 'cuenta una venta, no dos');
+});
+
+prueba('57. Respaldo diario: guarda una copia por dia, maximo 7, y se puede leer', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.eval("localStorage.setItem(KEY+'-diarios','[]');respaldoAuto();respaldoAuto()");
+  assert.equal(e.eval("respaldosAuto().length"), 1);
+  e.eval("localStorage.setItem(KEY+'-diarios',JSON.stringify(['1','2','3','4','5','6','7','8'].map((n,i)=>({f:'2026-12-0'+n,d:'{}'}))));respaldoAuto()");
+  assert.equal(e.eval("respaldosAuto().length"), 7);
+  assert.equal(e.eval("respaldosAuto().pop().f"), e.eval("today()"));
+});
+
+
 let pasaron = 0;
 let fallaron = 0;
 
