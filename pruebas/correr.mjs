@@ -1020,6 +1020,17 @@ prueba('59. Respaldo: la version y la fecha son las actuales aunque vengan vieja
   assert.equal(r.exported, e.eval('today()'));
 });
 
+prueba('60. Ganancias y tandas: ranking por kilos, ganancia por producto y comparacion', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1', name: 'Ana' });
+  e.eval("for(const [i,f] of [['a','2026-01-05'],['b','2026-01-12']]){db.purchases.push({id:i,date:f,name:'X',kg:10,price:1000,extra:0,createdAt:f});db.orders.push({id:'o'+i,clientId:'c1',kg:10,price:2000,date:f,status:'Entregado',deliveredDate:f,paid:0})}");
+  e.eval("rankPor='kilos'");
+  assert.ok(e.eval("rankingHtml(reporte('2000-01-01','2999-01-01','todo'))").includes('20'));
+  assert.ok(e.llamar('porProductoHtml', '2000-01-01', '2999-01-01').includes('por kilo'));
+  const c = e.eval('compararTandas(ledger().batches)');
+  assert.ok(c.includes('/kg') && c.includes('0,0 %'));
+});
+
 let pasaron = 0;
 let fallaron = 0;
 
