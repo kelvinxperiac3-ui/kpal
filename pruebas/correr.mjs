@@ -1012,6 +1012,14 @@ prueba('58. Papa por saco: compra, venta, deuda, stock y textos en masculino', (
   assert.ok(pg.includes('los sacos que quedan') && pg.includes('cada uno') && !pg.includes('las sacos'));
 });
 
+prueba('59. Respaldo: la version y la fecha son las actuales aunque vengan viejas de una restauracion', () => {
+  const e = crearEntorno();
+  e.eval("db.version='2.14';db.exported='2026-11-21'");
+  const r = JSON.parse(e.llamar('respaldoJSON'));
+  assert.equal(r.version, e.eval('VERSION'));
+  assert.equal(r.exported, e.eval('today()'));
+});
+
 let pasaron = 0;
 let fallaron = 0;
 
