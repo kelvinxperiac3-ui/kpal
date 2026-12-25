@@ -999,6 +999,19 @@ prueba('57. Respaldo diario: guarda una copia por dia, maximo 7, y se puede leer
 });
 
 
+prueba('58. Papa por saco: compra, venta, deuda, stock y textos en masculino', () => {
+  const e = crearEntorno();
+  e.crearCliente({ id: 'c1' });
+  e.eval("db.purchases.push({id:'pp',prod:'papa',date:today(),name:'X',kg:15,price:17500,extra:0,createdAt:new Date().toISOString()});db.orders.push({id:'o1',prod:'papa',clientId:'c1',kg:2,price:20000,date:today(),status:'Entregado',deliveredDate:today(),paid:0})");
+  assert.equal(e.llamar('ledger', 'papa').stock, 13);
+  assert.equal(e.llamar('reporte', '2000-01-01', '2999-01-01', 'papa').ganancia, 5000);
+  assert.equal(e.llamar('owed', 'c1'), 40000);
+  assert.ok(e.llamar('opcionesItem', '').includes('value="papa"'));
+  assert.equal(e.llamar('sumaCant', [{ prod: 'papa', kg: 2 }]), '2 sacos de papa');
+  const pg = e.llamar('tomatePage', 'papa');
+  assert.ok(pg.includes('los sacos que quedan') && pg.includes('cada uno') && !pg.includes('las sacos'));
+});
+
 let pasaron = 0;
 let fallaron = 0;
 
